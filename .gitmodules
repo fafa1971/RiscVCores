@@ -115,3 +115,6 @@
 [submodule "valentyusb"]
 	path = LiteX/valentyusb
 	url = https://github.com/litex-hub/valentyusb.git
+[submodule "chipyard"]
+	path = Chipyard
+	url = https://github.com/ucb-bar/chipyard.git

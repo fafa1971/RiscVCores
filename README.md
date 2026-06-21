@@ -1,7 +1,7 @@
 
 # RISC-V Cores
 
-There are many free (as in free speech) good quality RISC-V CPU cores available. Here we focus on those written directly in Verilog, or those written in other languages but can be "generated" into plain Verilog (or synthesizable SystemVerilog) code.
+This is a collection of free (as in free speech) RISC-V CPU cores written directly in Verilog or that can be "generated" into plain Verilog (or synthesizable SystemVerilog) code.
 
 Examples of such languages are Chisel (based on Scala, and used for the Rocket chip and for Berkeley BOOM) and SpinalHDL (also based on Scala, and used for the Vex and Nax processors by Charles Papon - aka dolu1990).
 
@@ -82,4 +82,25 @@ python3 -m litex_boards.targets.digilent_arty --cpu-type=rocket --cpu-variant=sm
 
 ## Chipyard Cores
 
-TODO
+Chipyard is a framework for building RISC-V systems based on Chisel. We can use it to generate a wide range of cores, from the tiny PicoRV32 to the complex BOOM.
+
+### How the Chipyard cores were generated
+
+Install Conda from [https://conda-forge.org/download/](https://conda-forge.org/download/)
+
+Create a "Conda activate" sourceme:
+```bash
+eval "$(/home/$USER$/bin/miniforge3/bin/conda shell.bash hook)" 
+```
+and source it (similar to how the venv is sourced), then:
+```
+git clone https://github.com/ucb-bar/chipyard.git
+cd chipyard
+git checkout main
+unset SBT_OPTS
+export _JAVA_OPTIONS="-Xmx8G -Xss2M"
+mkdir -p /tmp/firemarshal-mount
+ln -s /tmp/firemarshal-mount /mnt/work/RiscVCores/Chipyard/software/firemarshal/mount
+source env.sh
+./build-setup.sh riscv-tools
+```
