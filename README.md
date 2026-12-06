@@ -82,25 +82,61 @@ python3 -m litex_boards.targets.digilent_arty --cpu-type=rocket --cpu-variant=sm
 
 ## Chipyard Cores
 
-Chipyard is a framework for building RISC-V systems based on Chisel. We can use it to generate a wide range of cores, from the tiny PicoRV32 to the complex BOOM.
+[Chipyard](Chipyard/) is a framework for building RISC-V systems based on Chisel. We use it to generate plain Verilog / synthesizable SystemVerilog for several core families (Rocket, BOOM v3/v4, CVA6, Ibex, VexiiRiscv):
+
+- [SmallBoomV3Config](verilog/SmallBoomV3Config/) (`CONFIG=SmallBoomV3Config`, 1x Small BOOM v3)
+- [SmallBoomV4Config](verilog/SmallBoomV4Config/) (`CONFIG=SmallBoomV4Config`, 1x Small BOOM v4)
+- [RocketConfig](verilog/RocketConfig/) (`CONFIG=RocketConfig`, 1x 64-bit Rocket)
+- [RV32RocketConfig](verilog/RV32RocketConfig/) (`CONFIG=RV32RocketConfig`, 1x 32-bit Rocket)
+- [TinyRocketConfig](verilog/TinyRocketConfig/) (`CONFIG=TinyRocketConfig`, 1x Tiny RV32 Rocket)
+- [CVA6Config](verilog/CVA6Config/) (`CONFIG=CVA6Config`, 1x CVA6 / Ariane)
+- [IbexConfig](verilog/IbexConfig/) (`CONFIG=IbexConfig`, 1x Ibex)
+- [VexiiRiscvConfig](verilog/VexiiRiscvConfig/) (`CONFIG=VexiiRiscvConfig`, 1x VexiiRiscv)
 
 ### How the Chipyard cores were generated
 
-Install Conda from [https://conda-forge.org/download/](https://conda-forge.org/download/)
+Unlike LiteX (which uses a Python `venv`), Chipyard manages Python, OpenJDK, `sbt`, Verilator, CIRCT (`firtool`), and the RISC-V toolchain inside a self-contained **Conda** environment (`Chipyard/.conda-env`), so a separate Python `venv` should **not** be used.
 
-Create a "Conda activate" sourceme:
+#### 1. One-time Conda & Chipyard setup
+
+Install Miniforge / Conda from [https://conda-forge.org/download/](https://conda-forge.org/download/) (installed here under `~/bin/miniforge3`), and create a small activation helper (e.g. `~/bin/conda.sourceme`):
 ```bash
-eval "$(/home/$USER$/bin/miniforge3/bin/conda shell.bash hook)" 
+eval "$(/home/$USER/bin/miniforge3/bin/conda shell.bash hook)"
 ```
-and source it (similar to how the venv is sourced), then:
-```
-git clone https://github.com/ucb-bar/chipyard.git
-cd chipyard
+
+From the `Chipyard/` submodule directory:
+```bash
+source ~/bin/conda.sourceme
+cd Chipyard
 git checkout main
-unset SBT_OPTS
-export _JAVA_OPTIONS="-Xmx8G -Xss2M"
 mkdir -p /tmp/firemarshal-mount
-ln -s /tmp/firemarshal-mount /mnt/work/RiscVCores/Chipyard/software/firemarshal/mount
-source env.sh
-./build-setup.sh riscv-tools
+ln -s /tmp/firemarshal-mount software/firemarshal/mount
+./build-setup.sh riscv-tools --skip-clean
 ```
+Notes on disk space and environment variables:
+- `Chipyard/variables.mk` automatically routes `.ivy2`, `.sbt`, and `.java_tmp` inside `Chipyard/` (rather than `/home` or the small `tmpfs` `/tmp`), preventing `/tmp` or root-partition exhaustion during Chisel/SBT compilation.
+- If disk space is limited, pass `--use-lean-conda` (or `--skip-firesim --skip-marshal`) to `./build-setup.sh` so large FireSim/FireMarshal Linux rootfs images are not built.
+- Passing `--skip-clean` (or re-initializing `--cva6`) ensures the `generators/cva6/src/main/resources/cva6/vsrc/cva6` blackbox sources remain checked out for `CVA6Config` Verilog generation.
+- If the `Chipyard` submodule was freshly checked out while preserving an existing `Chipyard/.conda-env` and `env.sh`, initialize only the required submodules without rebuilding Conda:
+  ```bash
+  source ~/bin/conda.sourceme
+  cd Chipyard
+  source env.sh
+  ./scripts/init-submodules-no-riscv-tools.sh --cva6 --ibex --vexiiriscv
+  ```
+
+#### 2. Generating Verilog for a configuration
+
+Activate Conda and Chipyard's `env.sh` (which activates `Chipyard/.conda-env` and sets `RISCV`, `PATH`, and file-descriptor limits), then run `make verilog`:
+```bash
+source ~/bin/conda.sourceme
+cd Chipyard
+source env.sh
+cd sims/verilator
+
+for cfg in SmallBoomV3Config SmallBoomV4Config RocketConfig RV32RocketConfig TinyRocketConfig CVA6Config IbexConfig VexiiRiscvConfig; do
+  make verilog CONFIG="$cfg"
+done
+```
+Generated SystemVerilog/Verilog files are emitted under `Chipyard/sims/verilator/generated-src/chipyard.harness.TestHarness.<CONFIG>/gen-collateral/` (`*.sv`, `*.v`), which were copied into `verilog/<CONFIG>/`.
+
